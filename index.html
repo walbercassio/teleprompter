@@ -1,0 +1,730 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>Teleprompter</title>
+<meta name="theme-color" content="#0a0b0d">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Prompter">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" type="image/png" href="icon-192.png">
+<style>
+  :root{
+    --bg:#0a0b0d;
+    --panel:#15171c;
+    --panel-2:#1d2026;
+    --line:#282c34;
+    --text:#f5f3ee;
+    --muted:#9aa0aa;
+    --accent:#ffb800;
+    --accent-ink:#1a1400;
+    --rec:#ff453a;
+    --radius:14px;
+    color-scheme:dark;
+  }
+  html,body{background:var(--bg);height:100%}
+  body{
+    margin:0;
+    font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Roboto,sans-serif;
+    color:var(--text);
+    -webkit-font-smoothing:antialiased;
+    -webkit-text-size-adjust:100%;
+    overscroll-behavior:none;
+    touch-action:manipulation;
+  }
+  *{box-sizing:border-box}
+  button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer;-webkit-tap-highlight-color:transparent}
+  input,textarea{font:inherit;color:inherit}
+  :focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+
+  .screen{display:none;min-height:100vh;min-height:100dvh}
+  .screen.active{display:block}
+  .wrap{max-width:640px;margin:0 auto;padding:calc(20px + env(safe-area-inset-top)) 20px calc(28px + env(safe-area-inset-bottom))}
+
+  .eyebrow{font-size:11px;font-weight:600;letter-spacing:.18em;color:var(--accent);text-transform:uppercase}
+  h1{font-size:32px;font-weight:700;letter-spacing:-.02em;margin:6px 0 0}
+  .home-head{margin:14px 0 22px}
+
+  #list{display:flex;flex-direction:column;gap:10px;margin-bottom:18px}
+  .card{
+    width:100%;text-align:left;background:var(--panel);border:1px solid var(--line);
+    border-radius:var(--radius);padding:16px;display:flex;flex-direction:column;gap:6px;
+  }
+  .card:active{background:var(--panel-2)}
+  .card .t{font-weight:600;font-size:17px}
+  .card .x{color:var(--muted);font-size:14px;line-height:1.4;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+  .card .m{color:var(--muted);font-size:12px;font-variant-numeric:tabular-nums}
+  .empty{color:var(--muted);font-size:15px;line-height:1.5;padding:28px 8px;text-align:center}
+
+  .btn-primary{
+    display:block;width:100%;background:var(--accent);color:var(--accent-ink);
+    font-weight:700;font-size:17px;padding:15px;border-radius:var(--radius);text-align:center;
+  }
+  .btn-primary:active{filter:brightness(.9)}
+  .hint{color:var(--muted);font-size:13px;line-height:1.5;margin-top:18px;text-align:center}
+
+  .topnav{display:flex;align-items:center;justify-content:space-between;margin-bottom:14px;min-height:36px}
+  .navbtn{color:var(--accent);font-size:16px;font-weight:600;padding:6px 2px}
+  .del{color:var(--muted);font-size:14px;padding:6px 10px;border-radius:10px}
+  .del.arm{color:#fff;background:var(--rec);font-weight:600}
+
+  #inTitle{
+    width:100%;background:none;border:0;border-bottom:1px solid var(--line);
+    font-size:22px;font-weight:700;letter-spacing:-.01em;padding:8px 0 12px;margin-bottom:12px;
+  }
+  #inTitle::placeholder,#inText::placeholder{color:#5c626d}
+  #inTitle:focus,#inText:focus{outline:none}
+  #inTitle:focus{border-bottom-color:var(--accent)}
+  #inText{
+    width:100%;min-height:34vh;resize:vertical;background:var(--panel);
+    border:1px solid var(--line);border-radius:var(--radius);padding:14px;
+    font-size:16px;line-height:1.55;margin-bottom:16px;
+  }
+
+  .cfg{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:4px 16px;margin-bottom:16px}
+  .row{display:flex;align-items:center;gap:12px;padding:13px 0;border-bottom:1px solid var(--line)}
+  .row:last-child{border-bottom:0}
+  .row label,.row .lbl{flex:1;font-size:15px}
+  .row .val{color:var(--muted);font-size:13px;font-variant-numeric:tabular-nums;min-width:56px;text-align:right}
+  input[type=range]{flex:2;accent-color:var(--accent);min-width:0}
+  .switch{position:relative;width:46px;height:28px;border-radius:14px;background:var(--panel-2);border:1px solid var(--line);transition:background .2s;flex:none}
+  .switch::after{content:"";position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:50%;background:var(--muted);transition:transform .2s,background .2s}
+  .switch[aria-checked="true"]{background:var(--accent);border-color:var(--accent)}
+  .switch[aria-checked="true"]::after{transform:translateX(18px);background:var(--accent-ink)}
+  .chip{
+    background:var(--panel-2);border:1px solid var(--line);border-radius:10px;
+    padding:8px 14px;font-size:14px;font-weight:600;flex:none;
+  }
+  .chip:active{background:var(--line)}
+  .chip.arm{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+
+  /* ---------- mapeamento do controle ---------- */
+  .note{color:var(--muted);font-size:14px;line-height:1.55;margin:14px 0}
+  .note b{color:var(--text)}
+  #probe{
+    background:var(--panel);border:1px dashed var(--line);border-radius:var(--radius);
+    padding:18px;text-align:center;font-size:15px;color:var(--muted);margin-bottom:16px;
+    transition:border-color .15s;
+  }
+  #probe.hit{border-color:var(--accent);color:var(--text)}
+  #probe .sig{display:block;font-size:20px;font-weight:700;color:var(--accent);margin-top:4px}
+  .bindlist{color:var(--muted);font-size:12px;line-height:1.4}
+  .bindlist b{color:var(--text);font-weight:600}
+  .maprow{flex-wrap:wrap}
+  .maprow .lbl{min-width:120px}
+
+  /* ---------- prompter ---------- */
+  #scrPrompt{background:#000}
+  #stage{position:fixed;inset:0;background:#000;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none}
+  #flow{position:absolute;inset:0;overflow:hidden}
+  #paper{
+    padding:40vh 6vw 55vh;will-change:transform;
+    font-weight:700;line-height:1.45;letter-spacing:.005em;
+    color:var(--text);white-space:pre-wrap;word-wrap:break-word;
+  }
+  #stage.mirror #flow{transform:scaleX(-1)}
+  #guide{
+    position:absolute;left:0;top:40vh;width:0;height:0;
+    border-top:9px solid transparent;border-bottom:9px solid transparent;border-left:12px solid var(--accent);
+    opacity:.9;pointer-events:none;
+  }
+
+  .bar{
+    position:absolute;left:0;right:0;display:flex;align-items:center;gap:6px;
+    padding:10px 14px;transition:opacity .3s;
+    background:linear-gradient(rgba(0,0,0,.65),rgba(0,0,0,0));
+  }
+  #barTop{top:0;padding-top:calc(10px + env(safe-area-inset-top))}
+  #barBot{bottom:0;flex-wrap:wrap;justify-content:center;background:linear-gradient(rgba(0,0,0,0),rgba(0,0,0,.65));padding-bottom:calc(14px + env(safe-area-inset-bottom))}
+  #stage.rolling .bar{opacity:0;pointer-events:none}
+  .grow{flex:1}
+  .pbtn{
+    background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.14);
+    border-radius:12px;padding:9px 13px;font-size:14px;font-weight:600;backdrop-filter:blur(6px);
+  }
+  .pbtn:active{background:rgba(255,255,255,.22)}
+  .pbtn.on{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+  .plabel{font-size:13px;color:var(--muted);font-variant-numeric:tabular-nums;min-width:64px;text-align:center}
+  #ctrlDot{font-size:12px;color:var(--muted)}
+  #ctrlDot.on{color:var(--accent)}
+
+  #count{
+    position:absolute;inset:0;display:none;align-items:center;justify-content:center;
+    font-size:120px;font-weight:800;color:var(--accent);background:rgba(0,0,0,.55);
+  }
+  #count.show{display:flex}
+
+  #toast{
+    position:absolute;left:50%;bottom:110px;transform:translateX(-50%);
+    background:var(--panel-2);border:1px solid var(--line);color:var(--text);
+    padding:10px 16px;border-radius:12px;font-size:14px;max-width:86vw;text-align:center;
+    opacity:0;transition:opacity .25s;pointer-events:none;white-space:nowrap;
+  }
+  #toast.show{opacity:1}
+
+  @media (prefers-reduced-motion:reduce){
+    .bar,#toast,.switch,.switch::after,#probe{transition:none}
+  }
+</style>
+</head>
+<body>
+
+<!-- ======== HOME ======== -->
+<div id="scrHome" class="screen active">
+  <div class="wrap">
+    <header class="home-head">
+      <div class="eyebrow">Teleprompter</div>
+      <h1>Roteiros</h1>
+    </header>
+    <div id="list"></div>
+    <button class="btn-primary" id="btnNew">+ Novo roteiro</button>
+    <p class="hint" id="installHint">No Safari: Compartilhar → “Adicionar à Tela de Início”. Depois disso funciona sem internet.</p>
+  </div>
+</div>
+
+<!-- ======== EDITOR ======== -->
+<div id="scrEdit" class="screen">
+  <div class="wrap">
+    <div class="topnav">
+      <button class="navbtn" id="btnBack">‹ Roteiros</button>
+      <button class="del" id="btnDelete">Apagar</button>
+    </div>
+    <input id="inTitle" placeholder="Título do roteiro" autocomplete="off">
+    <textarea id="inText" placeholder="Cole ou escreva seu roteiro aqui…"></textarea>
+    <div class="cfg">
+      <div class="row">
+        <label for="cfgSpeed">Velocidade</label>
+        <input type="range" id="cfgSpeed" min="20" max="240" step="5">
+        <span class="val" id="valSpeed"></span>
+      </div>
+      <div class="row">
+        <label for="cfgFont">Tamanho do texto</label>
+        <input type="range" id="cfgFont" min="24" max="80" step="2">
+        <span class="val" id="valFont"></span>
+      </div>
+      <div class="row">
+        <label id="lblMirror">Espelhar texto</label>
+        <button class="switch" id="cfgMirror" role="switch" aria-checked="false" aria-labelledby="lblMirror"></button>
+      </div>
+      <div class="row">
+        <label id="lblCount">Contagem de 3 s</label>
+        <button class="switch" id="cfgCount" role="switch" aria-checked="true" aria-labelledby="lblCount"></button>
+      </div>
+      <div class="row">
+        <span class="lbl">Controle remoto (RT02)</span>
+        <button class="chip" id="btnCtrl">Mapear botões</button>
+      </div>
+    </div>
+    <button class="btn-primary" id="btnPlay">▶&nbsp; Apresentar</button>
+  </div>
+</div>
+
+<!-- ======== CONTROLE REMOTO ======== -->
+<div id="scrCtrl" class="screen">
+  <div class="wrap">
+    <div class="topnav">
+      <button class="navbtn" id="btnCtrlBack">‹ Voltar</button>
+      <button class="del" id="btnCtrlReset">Restaurar padrão</button>
+    </div>
+    <div class="eyebrow">Controle remoto</div>
+    <h1 style="font-size:26px">Mapear botões</h1>
+    <p class="note">Ligue o controle do RT02 (segure o botão de ligar por 2 s) e paree em <b>Ajustes → Bluetooth</b> — o nome aparece como <b>MOCUTE-052</b>. Com ele conectado, aperte qualquer botão pra testar:</p>
+    <div id="probe">Aguardando botão do controle…</div>
+    <div class="cfg" id="mapList"></div>
+    <p class="note">Toque em <b>Mapear</b> numa função e em seguida aperte o botão físico que você quer usar pra ela. Se nenhum botão der sinal aqui, o controle está em outro modo: desligue e religue segurando o botão de ligar junto com <b>A</b>, <b>B</b>, <b>C</b> ou <b>D</b>, e teste de novo até aparecer.</p>
+  </div>
+</div>
+
+<!-- ======== PROMPTER ======== -->
+<div id="scrPrompt" class="screen">
+  <div id="stage">
+    <div id="flow"><div id="paper"></div></div>
+    <div id="guide"></div>
+    <div id="barTop" class="bar">
+      <button class="pbtn" id="pExit">‹ Sair</button>
+      <span class="grow"></span>
+      <span id="ctrlDot">◌ controle</span>
+    </div>
+    <div id="barBot" class="bar">
+      <button class="pbtn" id="pSlow" aria-label="Diminuir velocidade">–</button>
+      <span class="plabel" id="pSpeedVal"></span>
+      <button class="pbtn" id="pFast" aria-label="Aumentar velocidade">+</button>
+      <button class="pbtn" id="pFontDown" aria-label="Diminuir texto">A–</button>
+      <button class="pbtn" id="pFontUp" aria-label="Aumentar texto">A+</button>
+      <button class="pbtn" id="pMirror">Espelho</button>
+      <button class="pbtn" id="pRestart">Reiniciar</button>
+    </div>
+    <div id="count"></div>
+    <div id="toast"></div>
+  </div>
+</div>
+
+<script>
+(function(){
+  "use strict";
+  var $ = function(id){ return document.getElementById(id); };
+
+  /* ---------- armazenamento (com fallback em memória) ---------- */
+  var mem = {};
+  function lsGet(k){ try{ return localStorage.getItem(k); }catch(e){ return mem[k] || null; } }
+  function lsSet(k,v){ try{ localStorage.setItem(k,v); }catch(e){ mem[k]=v; } }
+
+  var SEED = {
+    id: "seed",
+    title: "Como usar (pode apagar)",
+    text: "Bem-vindo ao seu teleprompter.\n\nToque em qualquer lugar da tela pra começar ou pausar a rolagem. Arraste o texto com o dedo pra voltar ou avançar.\n\nOs botões de baixo ajustam velocidade e tamanho da letra em tempo real. O botão Espelho inverte o texto pro vidro refletor do RT02.\n\nO controle remoto que veio com o RT02 pareia no Bluetooth do iPhone (nome MOCUTE-052). Depois de parear, vá em Mapear botões na tela do roteiro e escolha o que cada botão faz: play/pausa, velocidade, voltar trecho.\n\nBoa gravação!",
+    updated: Date.now()
+  };
+
+  function loadScripts(){
+    var raw = lsGet("tp_scripts");
+    if(raw === null){ var s=[SEED]; saveScripts(s); return s; }
+    try{ return JSON.parse(raw) || []; }catch(e){ return []; }
+  }
+  function saveScripts(list){ lsSet("tp_scripts", JSON.stringify(list)); }
+
+  var defaults = { speed:70, font:42, mirror:false, countdown:true, remoteMap:{} };
+  function loadCfg(){
+    try{ var c = JSON.parse(lsGet("tp_cfg")) || {}; return Object.assign({}, defaults, c); }
+    catch(e){ return Object.assign({}, defaults); }
+  }
+  var cfg = loadCfg();
+  if(typeof cfg.remoteMap !== "object" || !cfg.remoteMap) cfg.remoteMap = {};
+  function saveCfg(){ lsSet("tp_cfg", JSON.stringify(cfg)); }
+
+  var scripts = loadScripts();
+  var currentId = null;
+
+  /* ---------- navegação ---------- */
+  function show(id){
+    ["scrHome","scrEdit","scrCtrl","scrPrompt"].forEach(function(s){ $(s).classList.toggle("active", s===id); });
+  }
+  function isActive(id){ return $(id).classList.contains("active"); }
+
+  /* ---------- home ---------- */
+  function fmtDate(ts){
+    try{ return new Date(ts).toLocaleDateString("pt-BR",{day:"numeric",month:"short"}); }
+    catch(e){ return ""; }
+  }
+  function wordCount(t){ var m = t.trim().match(/\S+/g); return m ? m.length : 0; }
+
+  function renderList(){
+    var el = $("list");
+    el.innerHTML = "";
+    if(!scripts.length){
+      var d = document.createElement("div");
+      d.className = "empty";
+      d.textContent = "Nenhum roteiro ainda. Crie o primeiro aí embaixo.";
+      el.appendChild(d);
+      return;
+    }
+    scripts.slice().sort(function(a,b){ return b.updated - a.updated; }).forEach(function(s){
+      var b = document.createElement("button");
+      b.className = "card";
+      var t = document.createElement("div"); t.className="t"; t.textContent = s.title || "Sem título";
+      var x = document.createElement("div"); x.className="x"; x.textContent = s.text.trim().slice(0,120) || "Roteiro vazio";
+      var m = document.createElement("div"); m.className="m";
+      m.textContent = wordCount(s.text) + " palavras · " + fmtDate(s.updated);
+      b.appendChild(t); b.appendChild(x); b.appendChild(m);
+      b.addEventListener("click", function(){ openEditor(s.id); });
+      el.appendChild(b);
+    });
+  }
+
+  $("btnNew").addEventListener("click", function(){
+    var s = { id: String(Date.now()), title:"", text:"", updated: Date.now() };
+    scripts.push(s); saveScripts(scripts);
+    openEditor(s.id);
+    setTimeout(function(){ $("inTitle").focus(); }, 50);
+  });
+
+  /* ---------- editor ---------- */
+  var delArmed = false;
+  function getScript(id){ for(var i=0;i<scripts.length;i++) if(scripts[i].id===id) return scripts[i]; return null; }
+
+  function openEditor(id){
+    currentId = id;
+    var s = getScript(id);
+    $("inTitle").value = s.title;
+    $("inText").value = s.text;
+    $("cfgSpeed").value = cfg.speed;
+    $("cfgFont").value = cfg.font;
+    $("cfgMirror").setAttribute("aria-checked", String(cfg.mirror));
+    $("cfgCount").setAttribute("aria-checked", String(cfg.countdown));
+    updateCfgLabels();
+    disarmDelete();
+    show("scrEdit");
+  }
+  function updateCfgLabels(){
+    $("valSpeed").textContent = cfg.speed + " px/s";
+    $("valFont").textContent = cfg.font + " px";
+  }
+  function persistEdits(){
+    var s = getScript(currentId);
+    if(!s) return;
+    s.title = $("inTitle").value;
+    s.text = $("inText").value;
+    s.updated = Date.now();
+    saveScripts(scripts);
+  }
+  $("inTitle").addEventListener("input", persistEdits);
+  $("inText").addEventListener("input", persistEdits);
+
+  $("btnBack").addEventListener("click", function(){ renderList(); show("scrHome"); });
+
+  function disarmDelete(){ delArmed=false; $("btnDelete").textContent="Apagar"; $("btnDelete").classList.remove("arm"); }
+  $("btnDelete").addEventListener("click", function(){
+    if(!delArmed){ delArmed=true; $("btnDelete").textContent="Confirmar exclusão"; $("btnDelete").classList.add("arm"); return; }
+    scripts = scripts.filter(function(s){ return s.id!==currentId; });
+    saveScripts(scripts);
+    renderList(); show("scrHome");
+  });
+
+  $("cfgSpeed").addEventListener("input", function(){ cfg.speed = +this.value; updateCfgLabels(); saveCfg(); });
+  $("cfgFont").addEventListener("input", function(){ cfg.font = +this.value; updateCfgLabels(); saveCfg(); });
+  function bindSwitch(id, key){
+    $(id).addEventListener("click", function(){
+      cfg[key] = !cfg[key];
+      this.setAttribute("aria-checked", String(cfg[key]));
+      saveCfg();
+    });
+  }
+  bindSwitch("cfgMirror","mirror");
+  bindSwitch("cfgCount","countdown");
+
+  /* ---------- controle remoto: mapa e ações ---------- */
+  var ACTIONS = [
+    {id:"toggle",   label:"Play / Pausa"},
+    {id:"faster",   label:"Mais rápido"},
+    {id:"slower",   label:"Mais devagar"},
+    {id:"jumpBack", label:"Voltar trecho"},
+    {id:"jumpFwd",  label:"Avançar trecho"},
+    {id:"restart",  label:"Reiniciar"}
+  ];
+  var DEFAULT_MAP = {
+    "key:Space":"toggle", "key:Enter":"toggle", "key:MediaPlayPause":"toggle",
+    "key:ArrowUp":"faster", "key:ArrowRight":"faster",
+    "key:ArrowDown":"slower", "key:ArrowLeft":"slower",
+    "key:PageUp":"jumpBack", "key:PageDown":"jumpFwd",
+    "media:play":"toggle", "media:pause":"toggle",
+    "media:nexttrack":"faster", "media:previoustrack":"slower",
+    "media:seekforward":"jumpFwd", "media:seekbackward":"jumpBack",
+    "gp:0":"toggle", "gp:1":"faster", "gp:2":"slower", "gp:3":"restart",
+    "gpx:1-":"faster", "gpx:1+":"slower", "gpx:0+":"jumpFwd", "gpx:0-":"jumpBack"
+  };
+
+  function prettySig(s){
+    var i = s.indexOf(":"), kind = s.slice(0,i), v = s.slice(i+1);
+    if(kind === "key"){
+      var names = {Space:"Espaço",Enter:"Enter",ArrowUp:"Seta ↑",ArrowDown:"Seta ↓",ArrowLeft:"Seta ←",ArrowRight:"Seta →",
+        PageUp:"Page Up",PageDown:"Page Down",MediaPlayPause:"Play/Pause",Backspace:"Backspace",Tab:"Tab"};
+      return names[v] || v.replace(/^Key/,"Tecla ").replace(/^Digit/,"Tecla ");
+    }
+    if(kind === "gp") return "Botão " + (parseInt(v,10)+1) + " (gamepad)";
+    if(kind === "gpx") return "Direcional " + v + " (gamepad)";
+    if(kind === "media"){
+      var m = {play:"Play",pause:"Pause",nexttrack:"Faixa seguinte",previoustrack:"Faixa anterior",seekforward:"Avançar",seekbackward:"Voltar"};
+      return (m[v]||v) + " (mídia)";
+    }
+    return s;
+  }
+
+  var learnAction = null;
+  function bindingsFor(actionId){
+    var out = [], sig;
+    for(sig in cfg.remoteMap) if(cfg.remoteMap[sig] === actionId) out.push({sig:sig, custom:true});
+    for(sig in DEFAULT_MAP){
+      if(DEFAULT_MAP[sig] === actionId && cfg.remoteMap[sig] === undefined) out.push({sig:sig, custom:false});
+    }
+    return out;
+  }
+  function renderMap(){
+    var el = $("mapList");
+    el.innerHTML = "";
+    ACTIONS.forEach(function(a){
+      var row = document.createElement("div");
+      row.className = "row maprow";
+      var lbl = document.createElement("div"); lbl.className = "lbl"; lbl.textContent = a.label;
+      var binds = document.createElement("div"); binds.className = "bindlist";
+      var bs = bindingsFor(a.id), parts = [];
+      bs.slice(0,3).forEach(function(b){ parts.push(b.custom ? "<b>"+prettySig(b.sig)+"</b>" : prettySig(b.sig)); });
+      binds.innerHTML = parts.length ? parts.join(" · ") + (bs.length>3 ? " · …" : "") : "—";
+      var btn = document.createElement("button");
+      btn.className = "chip" + (learnAction === a.id ? " arm" : "");
+      btn.textContent = learnAction === a.id ? "Aperte o botão…" : "Mapear";
+      btn.addEventListener("click", function(){
+        learnAction = (learnAction === a.id) ? null : a.id;
+        renderMap();
+      });
+      row.appendChild(lbl); row.appendChild(binds); row.appendChild(btn);
+      el.appendChild(row);
+    });
+  }
+  $("btnCtrl").addEventListener("click", function(){ learnAction=null; renderMap(); show("scrCtrl"); });
+  $("btnCtrlBack").addEventListener("click", function(){ learnAction=null; show("scrEdit"); });
+  $("btnCtrlReset").addEventListener("click", function(){ cfg.remoteMap = {}; saveCfg(); learnAction=null; renderMap(); });
+
+  var probeTimer = null;
+  function updateProbe(sig){
+    var act = cfg.remoteMap[sig] !== undefined ? cfg.remoteMap[sig] : DEFAULT_MAP[sig];
+    var name = null;
+    ACTIONS.forEach(function(a){ if(a.id===act) name = a.label; });
+    $("probe").innerHTML = "Recebido:<span class=\"sig\"></span>" + (name ? "→ " + name : "→ sem função (toque em Mapear)");
+    $("probe").querySelector(".sig").textContent = prettySig(sig);
+    $("probe").classList.add("hit");
+    clearTimeout(probeTimer);
+    probeTimer = setTimeout(function(){ $("probe").classList.remove("hit"); }, 400);
+  }
+
+  var lastCtrlSeen = 0;
+  function inputSignal(sig){
+    lastCtrlSeen = Date.now();
+    $("ctrlDot").textContent = "● controle";
+    $("ctrlDot").classList.add("on");
+    if(isActive("scrCtrl")){
+      if(learnAction){ cfg.remoteMap[sig] = learnAction; saveCfg(); learnAction = null; }
+      updateProbe(sig);
+      renderMap();
+      return true;
+    }
+    var act = cfg.remoteMap[sig] !== undefined ? cfg.remoteMap[sig] : DEFAULT_MAP[sig];
+    if(act && isActive("scrPrompt")){ doAction(act); return true; }
+    return false;
+  }
+
+  function doAction(a){
+    if(a === "toggle"){
+      if(cancelCountdown()){ startRolling(); return; }
+      if(ended && pos >= maxPos()){ pos = 0; render(); }
+      setPlaying(!playing);
+    }
+    else if(a === "faster") nudgeSpeed(10);
+    else if(a === "slower") nudgeSpeed(-10);
+    else if(a === "jumpBack"){ pos = Math.max(0, pos - stage.clientHeight*0.3); ended=false; render(); }
+    else if(a === "jumpFwd"){ pos = Math.min(maxPos(), pos + stage.clientHeight*0.3); render(); }
+    else if(a === "restart"){ pos = 0; ended=false; render(); setPlaying(false); }
+  }
+
+  /* teclado (controle em modo teclado + atalhos de desktop) */
+  window.addEventListener("keydown", function(e){
+    if(e.key === "Escape"){ if(isActive("scrPrompt")) exitPrompter(); return; }
+    var tag = document.activeElement && document.activeElement.tagName;
+    if(tag === "INPUT" || tag === "TEXTAREA") return;
+    var sig = "key:" + (e.code || e.key);
+    if(inputSignal(sig)) e.preventDefault();
+  });
+
+  /* gamepad (controle em modo game) */
+  var gpPrev = {};
+  function pollPads(){
+    requestAnimationFrame(pollPads);
+    if(!navigator.getGamepads) return;
+    var pads = navigator.getGamepads();
+    for(var i=0;i<pads.length;i++){
+      var p = pads[i]; if(!p) continue;
+      var prev = gpPrev[p.index] || (gpPrev[p.index] = {b:[], a:[]});
+      for(var b=0;b<p.buttons.length;b++){
+        var pr = !!(p.buttons[b] && p.buttons[b].pressed);
+        if(pr && !prev.b[b]) inputSignal("gp:"+b);
+        prev.b[b] = pr;
+      }
+      for(var a=0;a<p.axes.length;a++){
+        var v = p.axes[a] || 0, pv = prev.a[a] || 0;
+        if(v > .6 && pv <= .6) inputSignal("gpx:"+a+"+");
+        if(v < -.6 && pv >= -.6) inputSignal("gpx:"+a+"-");
+        prev.a[a] = v;
+      }
+    }
+  }
+  pollPads();
+
+  /* mídia (controle em modo música) — áudio silencioso mantém a sessão ativa */
+  var silent = null;
+  function setupMediaSession(){
+    if(!("mediaSession" in navigator)) return;
+    if(!silent){
+      silent = new Audio("silence.wav");
+      silent.loop = true;
+      try{
+        navigator.mediaSession.metadata = new MediaMetadata({title:"Teleprompter — controle remoto"});
+      }catch(e){}
+      ["play","pause","nexttrack","previoustrack","seekforward","seekbackward"].forEach(function(ev){
+        try{
+          navigator.mediaSession.setActionHandler(ev, function(){
+            inputSignal("media:"+ev);
+            if(silent){ silent.play().catch(function(){}); }
+            try{ navigator.mediaSession.playbackState = "playing"; }catch(e){}
+          });
+        }catch(e){}
+      });
+    }
+    silent.play().catch(function(){});
+    try{ navigator.mediaSession.playbackState = "playing"; }catch(e){}
+  }
+  function stopMediaSession(){
+    if(silent) silent.pause();
+  }
+
+  /* ---------- prompter ---------- */
+  var stage=$("stage"), paper=$("paper");
+  var pos=0, playing=false, raf=null, lastT=0, ended=false;
+  var wakeLock=null, countTimer=null;
+
+  function maxPos(){
+    return Math.max(0, paper.offsetHeight - stage.clientHeight * 0.9);
+  }
+  function render(){
+    paper.style.transform = "translate3d(0," + (-pos) + "px,0)";
+  }
+  function applyFont(){ paper.style.fontSize = cfg.font + "px"; }
+  function applyMirror(){ stage.classList.toggle("mirror", cfg.mirror); $("pMirror").classList.toggle("on", cfg.mirror); }
+  function speedLabel(){ $("pSpeedVal").textContent = cfg.speed + " px/s"; }
+
+  function loop(t){
+    raf = requestAnimationFrame(loop);
+    var dt = Math.min(0.05, (t - lastT)/1000); lastT = t;
+    if(playing){
+      pos += cfg.speed * dt;
+      if(pos >= maxPos()){ pos = maxPos(); setPlaying(false); ended = true; toast("Fim do roteiro"); }
+      render();
+    }
+    if(lastCtrlSeen && Date.now() - lastCtrlSeen > 4000){
+      $("ctrlDot").textContent = "◌ controle";
+      $("ctrlDot").classList.remove("on");
+      lastCtrlSeen = 0;
+    }
+  }
+  function setPlaying(v){
+    playing = v;
+    stage.classList.toggle("rolling", v);
+    if(v){ ended=false; acquireLock(); }
+  }
+  function startPrompter(){
+    persistEdits();
+    var s = getScript(currentId);
+    paper.textContent = s.text.trim() ? s.text : "(roteiro vazio)";
+    applyFont(); applyMirror(); speedLabel();
+    pos = 0; ended = false; render();
+    setPlaying(false);
+    show("scrPrompt");
+    acquireLock();
+    setupMediaSession();
+    lastT = performance.now();
+    if(!raf) raf = requestAnimationFrame(loop);
+    if(cfg.countdown) countdown(startRolling); else startRolling();
+  }
+  function startRolling(){ setPlaying(true); }
+
+  function countdown(done){
+    var n = 3, el = $("count");
+    clearInterval(countTimer);
+    el.textContent = n; el.classList.add("show");
+    countTimer = setInterval(function(){
+      n--;
+      if(n <= 0){ clearInterval(countTimer); el.classList.remove("show"); done(); }
+      else el.textContent = n;
+    }, 1000);
+  }
+  function cancelCountdown(){
+    if($("count").classList.contains("show")){
+      clearInterval(countTimer);
+      $("count").classList.remove("show");
+      return true;
+    }
+    return false;
+  }
+
+  $("btnPlay").addEventListener("click", startPrompter);
+
+  function exitPrompter(){
+    setPlaying(false);
+    cancelCountdown();
+    if(raf){ cancelAnimationFrame(raf); raf = null; }
+    stopMediaSession();
+    releaseLock();
+    show("scrEdit");
+  }
+  $("pExit").addEventListener("click", exitPrompter);
+
+  /* toque = play/pausa · arrasto = reposicionar */
+  var pDown=false, pMoved=false, y0=0, pos0=0, wasPlaying=false;
+  stage.addEventListener("pointerdown", function(e){
+    if(e.target.closest(".bar")) return;
+    if(cancelCountdown()){ startRolling(); return; }
+    pDown=true; pMoved=false; y0=e.clientY; pos0=pos; wasPlaying=playing;
+  });
+  stage.addEventListener("pointermove", function(e){
+    if(!pDown) return;
+    var dy = e.clientY - y0;
+    if(Math.abs(dy) > 8) pMoved = true;
+    if(pMoved){
+      if(playing) setPlaying(false);
+      pos = Math.min(maxPos(), Math.max(0, pos0 - dy));
+      render();
+    }
+  });
+  function pointerEnd(){
+    if(!pDown) return;
+    pDown = false;
+    if(!pMoved){
+      if(ended && pos >= maxPos()){ pos = 0; render(); }
+      setPlaying(!playing);
+    } else if(wasPlaying){
+      setPlaying(true);
+    }
+  }
+  stage.addEventListener("pointerup", pointerEnd);
+  stage.addEventListener("pointercancel", function(){ pDown=false; });
+
+  /* controles ao vivo */
+  function nudgeSpeed(d){
+    cfg.speed = Math.min(240, Math.max(20, cfg.speed + d));
+    speedLabel(); saveCfg();
+    if(stage.classList.contains("rolling")) toast(cfg.speed + " px/s", 1000);
+  }
+  $("pSlow").addEventListener("click", function(){ nudgeSpeed(-10); });
+  $("pFast").addEventListener("click", function(){ nudgeSpeed(10); });
+  $("pFontDown").addEventListener("click", function(){ cfg.font=Math.max(24,cfg.font-4); applyFont(); saveCfg(); });
+  $("pFontUp").addEventListener("click", function(){ cfg.font=Math.min(80,cfg.font+4); applyFont(); saveCfg(); });
+  $("pMirror").addEventListener("click", function(){ cfg.mirror=!cfg.mirror; applyMirror(); saveCfg(); });
+  $("pRestart").addEventListener("click", function(){ pos=0; ended=false; render(); setPlaying(false); });
+
+  /* ---------- wake lock ---------- */
+  function acquireLock(){
+    if(!("wakeLock" in navigator)) return;
+    navigator.wakeLock.request("screen").then(function(l){ wakeLock=l; }).catch(function(){});
+  }
+  function releaseLock(){
+    if(wakeLock){ wakeLock.release().catch(function(){}); wakeLock=null; }
+  }
+  document.addEventListener("visibilitychange", function(){
+    if(document.visibilityState==="visible" && isActive("scrPrompt")) acquireLock();
+  });
+
+  /* ---------- toast ---------- */
+  var toastTimer=null;
+  function toast(msg, ms){
+    var el=$("toast");
+    el.textContent = msg;
+    el.classList.add("show");
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function(){ el.classList.remove("show"); }, ms || 2600);
+  }
+
+  /* ---------- offline (service worker) ---------- */
+  if("serviceWorker" in navigator){
+    window.addEventListener("load", function(){
+      navigator.serviceWorker.register("sw.js").catch(function(){});
+    });
+  }
+  if(window.navigator.standalone) $("installHint").hidden = true;
+
+  /* ---------- init ---------- */
+  renderList();
+})();
+</script>
+</body>
+</html>
